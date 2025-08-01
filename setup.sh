@@ -85,8 +85,12 @@ setup_environment() {
     
     # Create server .env if it doesn't exist
     if [ ! -f "server/.env" ]; then
-        cp server/.env.example server/.env
-        print_success "Created server/.env from template"
+        if [ -f "server/env.example" ]; then
+            cp server/env.example server/.env
+            print_success "Created server/.env from template"
+        else
+            print_warning "server/env.example not found, skipping server/.env creation"
+        fi
     else
         print_warning "server/.env already exists, skipping..."
     fi
