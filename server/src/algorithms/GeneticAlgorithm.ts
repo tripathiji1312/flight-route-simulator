@@ -1,6 +1,5 @@
 import {
   OptimizationContext,
-  OptimizationResult,
   GeneticResult,
   GeneticIndividual,
   RouteNode,
@@ -8,28 +7,10 @@ import {
   Coordinate,
   Waypoint,
   WeatherCondition,
+  OptimizedRoute,
 } from '../types/optimization';
 
 import { CalculationUtils } from '../utils/calculations';
-
-// Align the interface with your imported shared type, but expand if needed here
-interface OptimizedRoute extends OptimizationResult {
-  id: string;
-  waypoints: Waypoint[];
-  totalDistance: number;
-  totalDuration: number;
-  totalFuelConsumption: number;
-  totalCost: number;
-  safetyScore: number;
-  fuelEfficiency: number; // required
-  timeEfficiency: number; // required
-  costEfficiency: number; // required
-  weatherConditions?: WeatherCondition[];
-  restrictions?: string[];
-  airTrafficImpact?: number;
-  confidence?: number;
-  createdAt?: string;
-}
 
 export class GeneticAlgorithm {
   private context: OptimizationContext;
@@ -177,8 +158,12 @@ export class GeneticAlgorithm {
 
       const newPopulation: GeneticIndividual[] = [];
 
+      // Add elite individuals
       for (let i = 0; i < this.config.eliteSize && i < this.population.length; i++) {
-        newPopulation.push(this.population[i]);
+        const individual = this.population[i];
+        if (individual) {
+          newPopulation.push(individual);
+        }
       }
 
       while (newPopulation.length < this.config.populationSize) {
@@ -309,6 +294,8 @@ export class GeneticAlgorithm {
     for (let i = 1; i < route.length; i++) {
       const fromId = route[i - 1];
       const toId = route[i];
+      if (!fromId || !toId) continue;
+      
       const connections = this.graph.get(fromId) ?? [];
       const conn = connections.find((c) => c.to === toId);
       if (!conn) continue;
@@ -346,7 +333,7 @@ export class GeneticAlgorithm {
     let best: GeneticIndividual | null = null;
     for (let i = 0; i < tournamentSize; i++) {
       const candidate = this.population[Math.floor(Math.random() * this.population.length)];
-      if (!best || candidate.fitness > best.fitness) {
+      if (candidate && (!best || candidate.fitness > best.fitness)) {
         best = candidate;
       }
     }
@@ -401,7 +388,11 @@ export class GeneticAlgorithm {
       // Swap mutation
       const i = Math.floor(Math.random() * (route.length - 2)) + 1;
       const j = Math.floor(Math.random() * (route.length - 2)) + 1;
-      [route[i], route[j]] = [route[j], route[i]];
+      const nodeI = route[i];
+      const nodeJ = route[j];
+      if (nodeI && nodeJ) {
+        [route[i], route[j]] = [nodeJ, nodeI];
+      }
     } else if (mutationType < 0.6) {
       // Insert mutation
       const insertIndex = Math.floor(Math.random() * (route.length - 1)) + 1;
@@ -410,7 +401,9 @@ export class GeneticAlgorithm {
         .filter((id) => !route.includes(id));
       if (availableNodes.length > 0) {
         const randomNode = availableNodes[Math.floor(Math.random() * availableNodes.length)];
-        route.splice(insertIndex, 0, randomNode);
+        if (randomNode) {
+          route.splice(insertIndex, 0, randomNode);
+        }
       }
     } else {
       // Delete mutation (keep origin & destination)
@@ -478,9 +471,9 @@ export class GeneticAlgorithm {
         timestamp: new Date(Date.now() + i * 3600000).toISOString(),
         distance: totalDistance,
         fuelRemaining: 100 - (i / path.length) * 20,
-        weatherConditions: node.weather ?? undefined,
-        airTrafficDensity: node.airTrafficDensity ?? undefined,
-        restricted: node.restricted ?? undefined,
+        ...(node.weather && { weatherConditions: node.weather }),
+        ...(node.airTrafficDensity !== undefined && { airTrafficDensity: node.airTrafficDensity }),
+        ...(node.restricted !== undefined && { restricted: node.restricted }),
       });
 
       if (node.weather) weatherConditions.push(node.weather);
@@ -519,7 +512,7 @@ export class GeneticAlgorithm {
     };
   }
 
-  private getRouteRestrictions(waypoints: Waypoint[]): string[] {
+  private getRouteRestrictions(_waypoints: Waypoint[]): string[] {
     const restrictions: string[] = [];
     if (this.context.constraints.avoidWeather) restrictions.push('Weather avoidance enabled');
     if (this.context.constraints.avoidRestrictedAreas) restrictions.push('Restricted areas avoided');
