@@ -1,6 +1,5 @@
 import {
   OptimizationContext,
-  OptimizationResult,
   DijkstraResult,
   DijkstraNode,
   RouteNode,
@@ -336,12 +335,17 @@ export class DijkstraAlgorithm {
       
       if (i > 0) {
         const prevNodeId = path[i - 1]
-        const connection = this.graph.get(prevNodeId)?.find(c => c.to === nodeId)!
-        
-        totalDistance += connection.distance
-        totalDuration += connection.time
-        totalFuelConsumption += connection.fuelConsumption
-        totalCost += connection.cost
+        if (prevNodeId) {
+          const connections = this.graph.get(prevNodeId)
+          const connection = connections?.find(c => c.to === nodeId)
+          
+          if (connection) {
+            totalDistance += connection.distance
+            totalDuration += connection.time
+            totalFuelConsumption += connection.fuelConsumption
+            totalCost += connection.cost
+          }
+        }
       }
 
       const waypoint: Waypoint = {
@@ -352,9 +356,9 @@ export class DijkstraAlgorithm {
         timestamp: new Date(Date.now() + i * 3600000).toISOString(),
         distance: totalDistance,
         fuelRemaining: 100 - (i / path.length) * 20,
-        weatherConditions: node.weather,
-        airTrafficDensity: node.airTrafficDensity,
-        restricted: node.restricted
+        ...(node.weather && { weatherConditions: node.weather }),
+        ...(node.airTrafficDensity !== undefined && { airTrafficDensity: node.airTrafficDensity }),
+        ...(node.restricted !== undefined && { restricted: node.restricted })
       }
 
       waypoints.push(waypoint)
@@ -391,7 +395,7 @@ export class DijkstraAlgorithm {
   /**
    * Get route restrictions
    */
-  private getRouteRestrictions(waypoints: Waypoint[]): string[] {
+  private getRouteRestrictions(_waypoints: Waypoint[]): string[] {
     const restrictions: string[] = []
     
     if (this.context.constraints.avoidWeather) {
