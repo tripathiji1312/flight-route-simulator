@@ -1,0 +1,123 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  routes      Route[]
+  flightPlans FlightPlan[]
+
+  @@map("users")
+}
+
+model Airport {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  city      String
+  country   String
+  latitude  Float
+  longitude Float
+  altitude  Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  originRoutes      Route[] @relation("OriginAirport")
+  destinationRoutes Route[] @relation("DestinationAirport")
+
+  @@map("airports")
+}
+
+model Route {
+  id               String   @id @default(cuid())
+  originId         String
+  destinationId    String
+  distance         Float
+  duration         Float
+  fuelConsumption  Float
+  cost             Float
+  waypoints        Json     // Array of waypoints
+  userId           String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  origin      Airport     @relation("OriginAirport", fields: [originId], references: [id])
+  destination Airport     @relation("DestinationAirport", fields: [destinationId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+  flightPlans FlightPlan[]
+
+  @@map("routes")
+}
+
+model Aircraft {
+  id              String   @id @default(cuid())
+  type            String
+  manufacturer    String
+  model           String
+  maxRange        Float
+  maxAltitude     Float
+  fuelCapacity    Float
+  cruiseSpeed     Float
+  fuelConsumption Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  flightPlans FlightPlan[]
+
+  @@map("aircraft")
+}
+
+model FlightPlan {
+  id            String   @id @default(cuid())
+  name          String
+  description   String?
+  routeId       String
+  aircraftId    String
+  pilotId       String
+  passengers    Int      @default(0)
+  cargo         Float    @default(0)
+  departureTime DateTime
+  arrivalTime   DateTime
+  status        String   @default("draft") // draft, approved, active, completed, cancelled
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  route   Route    @relation(fields: [routeId], references: [id])
+  aircraft Aircraft @relation(fields: [aircraftId], references: [id])
+  pilot   User     @relation(fields: [pilotId], references: [id])
+
+  @@map("flight_plans")
+}
+
+model WeatherData {
+  id          String   @id @default(cuid())
+  latitude    Float
+  longitude   Float
+  temperature Float
+  windSpeed   Float
+  windDirection Float
+  visibility  Float
+  conditions  String
+  timestamp   DateTime @default(now())
+
+  @@map("weather_data")
+} 

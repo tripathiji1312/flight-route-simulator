@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: flight-optimizer-postgres
+    environment:
+      POSTGRES_DB: flight_optimizer
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - flight-optimizer-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: flight-optimizer-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - flight-optimizer-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  flight-optimizer-network:
+    driver: bridge 
